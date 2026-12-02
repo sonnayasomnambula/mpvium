@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
@@ -456,6 +457,14 @@ object PlayerControlsPreferencesScreen : Screen {
             }
 
             if (showCustomTimeDialog) {
+
+              val parsedValue = remember(customTimeValue) {
+                customTimeValue.toIntOrNull()
+              }
+
+              val isValid = parsedValue != null &&
+                parsedValue in ControlsDisappearTimeout.Constraints.MIN..ControlsDisappearTimeout.Constraints.MAX
+
               AlertDialog(
                 onDismissRequest = { showCustomTimeDialog = false },
                 containerColor = glassSheetContainerColor(MaterialTheme.colorScheme.surface),
@@ -470,18 +479,34 @@ object PlayerControlsPreferencesScreen : Screen {
                       text = stringResource(R.string.pref_appearance_player_enter_custom_hide_delay),
                       modifier = Modifier.padding(bottom = 8.dp),
                     )
+
                     OutlinedTextField(
                       value = customTimeValue,
-                      onValueChange = { customTimeValue = it },
+                      onValueChange = { newValue ->
+                        customTimeValue = newValue.filter { it.isDigit() }
+                      },
                       label = { Text(stringResource(R.string.milliseconds)) },
                       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                       modifier = Modifier.fillMaxWidth(),
                       singleLine = true,
+                      isError = customTimeValue.isNotEmpty() && !isValid,
+                      supportingText = {
+                        if (customTimeValue.isNotEmpty() && !isValid) {
+                          Text(
+                            text = stringResource(
+                              R.string.pref_appearance_player_hide_delay_allowed_range,
+                              ControlsDisappearTimeout.Constraints.MIN,
+                              ControlsDisappearTimeout.Constraints.MAX,
+                            )
+                          )
+                        }
+                      }
                     )
                   }
                 },
                 confirmButton = {
                   TextButton(
+                    enabled = isValid,
                     onClick = {
                       val value = customTimeValue.toIntOrNull()
                       if (value != null && value in ControlsDisappearTimeout.Constraints.MIN..ControlsDisappearTimeout.Constraints.MAX) {

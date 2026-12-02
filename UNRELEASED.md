@@ -4,4 +4,4 @@
 
 ### Fixed
 
-- Modern player layout now respects the configured controls auto-hide delay setting instead of using hardcoded values.
+- Modern and TV layouts now respects the configured controls auto-hide delay setting instead of using hardcoded values.
