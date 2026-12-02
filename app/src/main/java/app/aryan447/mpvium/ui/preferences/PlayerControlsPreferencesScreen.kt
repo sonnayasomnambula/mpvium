@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -72,7 +73,9 @@ import app.aryan447.mpvium.ui.theme.spacing
 import app.aryan447.mpvium.ui.utils.LocalBackStack
 import kotlinx.serialization.Serializable
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
+import me.zhanghai.compose.preference.SliderPreference
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
 
 // Enum to identify which region we are editing
 @Serializable
@@ -475,33 +478,54 @@ object PlayerControlsPreferencesScreen : Screen {
                       .fillMaxWidth()
                       .verticalScroll(rememberScrollState()),
                   ) {
-                    Text(
-                      text = stringResource(R.string.pref_appearance_player_enter_custom_hide_delay),
-                      modifier = Modifier.padding(bottom = 8.dp),
-                    )
+                    if (isTv) {
+                      Text(
+                        text = stringResource(R.string.pref_appearance_player_enter_custom_hide_delay),
+                        modifier = Modifier.padding(bottom = 8.dp),
+                      )
+                    }
 
-                    OutlinedTextField(
-                      value = customTimeValue,
-                      onValueChange = { newValue ->
-                        customTimeValue = newValue.filter { it.isDigit() }
-                      },
-                      label = { Text(stringResource(R.string.milliseconds)) },
-                      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                      modifier = Modifier.fillMaxWidth(),
-                      singleLine = true,
-                      isError = customTimeValue.isNotEmpty() && !isValid,
-                      supportingText = {
-                        if (customTimeValue.isNotEmpty() && !isValid) {
-                          Text(
-                            text = stringResource(
-                              R.string.pref_appearance_player_hide_delay_allowed_range,
-                              ControlsDisappearTimeout.Constraints.MIN,
-                              ControlsDisappearTimeout.Constraints.MAX,
+                    if (isTv) {
+
+                      OutlinedTextField(
+                        value = customTimeValue,
+                        onValueChange = { newValue ->
+                          customTimeValue = newValue.filter { it.isDigit() }
+                        },
+                        label = { Text(stringResource(R.string.milliseconds)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        isError = customTimeValue.isNotEmpty() && !isValid,
+                        supportingText = {
+                          if (customTimeValue.isNotEmpty() && !isValid) {
+                            Text(
+                              text = stringResource(
+                                R.string.pref_appearance_player_hide_delay_allowed_range,
+                                ControlsDisappearTimeout.Constraints.MIN,
+                                ControlsDisappearTimeout.Constraints.MAX,
+                              )
                             )
-                          )
+                          }
                         }
-                      }
-                    )
+                      )
+                    } else {
+                      SliderPreference(
+                        value = customTimeValue.toFloat(),
+                        onValueChange = { customTimeValue = it.roundToInt().toString() },
+                        title = { Text("Custom delay") },
+                        valueRange = 500f..30000f,
+                        valueSteps = 58,
+                        onSliderValueChange = { customTimeValue = it.roundToInt().toString() },
+                        sliderValue = customTimeValue.toFloat(),
+                        summary = {
+                          Text(
+                            text = String.format("Hide controls after %.1f s", customTimeValue.toFloat() / 1000),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        },
+                      )
+                    }
                   }
                 },
                 confirmButton = {
