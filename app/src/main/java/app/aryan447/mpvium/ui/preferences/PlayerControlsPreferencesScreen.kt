@@ -17,20 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,8 +46,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.aryan447.mpvium.ui.utils.LocalIsTv
 import app.aryan447.mpvium.R
@@ -66,7 +59,6 @@ import app.aryan447.mpvium.preferences.SeekbarStyle
 import app.aryan447.mpvium.preferences.preference.collectAsState
 import app.aryan447.mpvium.presentation.Screen
 import app.aryan447.mpvium.ui.preferences.components.PlayerButtonChip
-import app.aryan447.mpvium.ui.theme.glassSheetContainerColor
 import app.aryan447.mpvium.ui.theme.spacing
 import app.aryan447.mpvium.ui.utils.LocalBackStack
 import kotlinx.serialization.Serializable
@@ -74,6 +66,7 @@ import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.SliderPreference
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalLocale
 
 // Enum to identify which region we are editing
 @Serializable
@@ -345,13 +338,12 @@ object PlayerControlsPreferencesScreen : Screen {
 
           // Appearance Section
           item {
-            PreferenceSectionHeader(title = "Appearance", count = 3)
+            PreferenceSectionHeader(title = "Appearance", count = 2) // TODO strings, searchable keys (Modifier.settingsHighlightTarget)
           }
 
           item {
             val playerFullColors by appearancePrefs.playerFullColors.collectAsState()
             val playerButtonsBackground by appearancePrefs.playerButtonsBackground.collectAsState()
-            val playerTimeToDisappear by playerPrefs.playerTimeToDisappear.collectAsState()
 
             PreferenceCard {
               HapticSwitchPreference(
@@ -395,8 +387,29 @@ object PlayerControlsPreferencesScreen : Screen {
                 },
                 modifier = Modifier.settingsHighlightTarget(highlightState, "player.controls.buttons_background"),
               )
+            }
+          }
 
-              PreferenceDivider()
+          item {
+            PreferenceSectionHeader(title = stringResource(R.string.pref_behavior_title), count = 1)
+          }
+
+          item {
+            PreferenceCard(
+              modifier = Modifier.settingsHighlightTarget(
+                highlightState,
+                "player.behavior.hide_controls", // FIXME add keys
+                isCard = true,
+              ),
+            ) {
+              val playerTimeToDisappear by playerPrefs.playerTimeToDisappear.collectAsState()
+
+              fun Int.toSliderValue(defaultValue: Int): Int =
+                if (this == ControlsHideDelay.DEFAULT) defaultValue
+                else coerceIn(ControlsHideDelay.Constraints.RANGE)
+
+              fun Int.fromSliderValue(defaultValue: Int): Int =
+                if (this == defaultValue) ControlsHideDelay.DEFAULT else this
 
               val currentDefaultHideDelay = when {
                 isTv -> ControlsHideDelay.Defaults.TV
@@ -404,32 +417,30 @@ object PlayerControlsPreferencesScreen : Screen {
                 else -> ControlsHideDelay.Defaults.CLASSIC
               }
 
-              fun Int.toRawDelay(defaultValue: Int): Int =
-                if (this == ControlsHideDelay.DEFAULT) defaultValue
-                else coerceIn(ControlsHideDelay.Constraints.RANGE)
-
-              fun Int.fromRawDelay(defaultValue: Int): Int =
-                if (this == defaultValue) ControlsHideDelay.DEFAULT else this
-
-              val currentHideDelay = playerTimeToDisappear.toRawDelay(currentDefaultHideDelay)
+              val currentHideDelay = playerTimeToDisappear.toSliderValue(currentDefaultHideDelay)
               var sliderValue by remember(currentHideDelay) {
                 mutableFloatStateOf(currentHideDelay.toFloat())
               }
 
+              val neverHideText = stringResource(id = R.string.pref_behavior_never_hide)
+              val hideAfterFormat = stringResource(id = R.string.pref_behavior_hide_after)
+              val hideAfterDefaultFormat = stringResource(id = R.string.pref_behavior_hide_after_default)
+
               SliderPreference(
                 value = currentHideDelay.toFloat(),
                 onValueChange = {
-                  val raw = it.roundToInt()
-                  playerPrefs.playerTimeToDisappear.set(raw.fromRawDelay(currentDefaultHideDelay))
+                  val value = it.roundToInt()
+                  playerPrefs.playerTimeToDisappear.set(value.fromSliderValue(currentDefaultHideDelay))
                 },
                 icon = { PreferenceRowIcon(icon = Icons.Outlined.Timer) },
                 title = { Text(text = stringResource(R.string.pref_player_display_hide_player_control_time)) },
                 valueRange = ControlsHideDelay.Constraints.RANGE_F,
+                valueSteps = (ControlsHideDelay.Constraints.MAX - ControlsHideDelay.Constraints.MIN) / 500 - 1,
                 summary = {
                   val text = when (val currentMs = sliderValue.roundToInt()) {
-                    ControlsHideDelay.NEVER -> "Never hide"
-                    currentDefaultHideDelay -> String.format("Hide after %.1f s (default)", currentMs / 1000f)
-                    else -> String.format("Hide after %.1f s", currentMs / 1000f)
+                    ControlsHideDelay.NEVER -> neverHideText
+                    currentDefaultHideDelay -> String.format(LocalLocale.current.platformLocale, hideAfterDefaultFormat, currentMs / 1000f)
+                    else -> String.format(LocalLocale.current.platformLocale, hideAfterFormat, currentMs / 1000f)
                   }
                   Text(text)
                 },
@@ -438,6 +449,17 @@ object PlayerControlsPreferencesScreen : Screen {
                 },
                 sliderValue = sliderValue,
               )
+
+              TextButton(
+                enabled = sliderValue.roundToInt() != currentDefaultHideDelay,
+                onClick = {
+                  sliderValue = currentDefaultHideDelay.toFloat()
+                  playerPrefs.playerTimeToDisappear.set(ControlsHideDelay.DEFAULT)
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 0.dp),
+              ) {
+                Text(text = stringResource(id = R.string.pref_layout_reset_default))
+              }
             }
           }
         }

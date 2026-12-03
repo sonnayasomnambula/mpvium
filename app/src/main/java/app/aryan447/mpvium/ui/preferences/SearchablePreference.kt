@@ -219,8 +219,8 @@ object SearchablePreferences {
             add(SearchablePreference(
                 key = "player.controls.hide_control_time",
                 titleRes = R.string.pref_player_display_hide_player_control_time,
-                keywords = listOf("time", "hide", "controls", "disappear", "timeout", "ms"),
-                category = "Appearance",
+                keywords = listOf("time", "hide", "controls", "disappear", "timeout", "delay", "ms"),
+                category = "Appearance", // TODO change to "Behavior"
                 screen = PlayerControlsPreferencesScreen,
             ))
 
